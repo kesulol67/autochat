@@ -18,6 +18,8 @@ import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.network.chat.ChatType;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
@@ -29,8 +31,10 @@ public class AutoChat implements ClientModInitializer {
     private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("autochat.properties");
 
     private static final long FLASH_MILLIS = 3000;
+    // Matches "Name -> You:", "[Name -> me]", "From Name:" and "Name whispers to you:"
     private static final Pattern PRIVATE = Pattern.compile(
-        "^(\\[?From [^:]{1,40}:|\\S{1,40} whispers to you:|\\[[^\\]]{1,40} -> (me|you)\\])", Pattern.CASE_INSENSITIVE);
+        "^([^:]{1,60}->\\s*(you|me)\\s*[:\\]]|\\[?From [^:]{1,40}:|\\S{1,40} whispers to you:)",
+        Pattern.CASE_INSENSITIVE);
 
     private long flashUntil = 0;
     private String message = "";
@@ -85,12 +89,14 @@ public class AutoChat implements ClientModInitializer {
 
     private void flash() {
         flashUntil = System.currentTimeMillis() + FLASH_MILLIS;
+        Minecraft.getInstance().getSoundManager()
+            .play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_PLING.value(), 1.0F));
     }
 
     private static boolean isPrivate(Component text) {
         if (text.getContents() instanceof TranslatableContents t
                 && t.getKey().equals("commands.message.display.incoming")) return true;
-        return PRIVATE.matcher(text.getString()).find();
+        return PRIVATE.matcher(text.getString().replaceAll("\u00a7.", "").trim()).find();
     }
 
     String message() { return message; }
