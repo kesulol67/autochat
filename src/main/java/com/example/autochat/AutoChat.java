@@ -31,9 +31,10 @@ public class AutoChat implements ClientModInitializer {
     private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("autochat.properties");
 
     private static final long FLASH_MILLIS = 3000;
-    // Matches "Name -> You:", "[Name -> me]", "From Name:" and "Name whispers to you:"
+    // Matches "Name -> You:" with any kind of arrow, "From Name:" and "Name whispers to you:"
     private static final Pattern PRIVATE = Pattern.compile(
-        "^([^:]{1,60}->\\s*(you|me)\\s*[:\\]]|\\[?From [^:]{1,40}:|\\S{1,40} whispers to you:)",
+        "^([^:]{1,60}?(->|[>\\u00bb\\u2192\\u21d2\\u2794\\u279c\\u279d\\u279e\\u27a1\\u27a4\\u27f6])[^\\p{L}:]{0,6}(you|me)(?!\\p{L})"
+        + "|\\[?From [^:]{1,40}:|\\S{1,40} whispers to you:)",
         Pattern.CASE_INSENSITIVE);
 
     private long flashUntil = 0;
@@ -56,7 +57,7 @@ public class AutoChat implements ClientModInitializer {
 
         // Vanilla /msg
         ClientReceiveMessageEvents.CHAT.register((text, signed, sender, params, time) -> {
-            if (params.chatType().is(ChatType.MSG_COMMAND_INCOMING)) flash();
+            if (params.chatType().is(ChatType.MSG_COMMAND_INCOMING) || isPrivate(text)) flash();
         });
         // Server plugins that send private messages as system text
         ClientReceiveMessageEvents.GAME.register((text, overlay) -> {
